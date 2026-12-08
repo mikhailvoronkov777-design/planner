@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B0A14">
+<title>ЦЕЛЬ · Планировщик</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <a class="back" href="../cel-hub/index.html" aria-label="Назад в ЦЕЛЬ">←</a>
+    <div class="hero-t">
+      <h1>Планировщик</h1>
+      <p class="sub">Говори задачу — приложение всё разберёт</p>
+    </div>
+    <button id="themeBtn" class="theme-btn" type="button" aria-label="Сменить тему">🌙</button>
+  </header>
+
+  <section class="input-card">
+    <div class="mic-row">
+      <button id="mic" class="mic" type="button" aria-label="Продиктовать задачу">
+        <svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path fill="currentColor" d="M12 15a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V22h2v-3.08A7 7 0 0 0 19 12h-2z"/></svg>
+      </button>
+      <textarea id="inp" rows="2" placeholder="Например: позвонить маме завтра в 15 #семья !!"></textarea>
+    </div>
+    <div id="hint" class="hint"></div>
+    <div id="listening" class="listening" hidden>
+      <span class="dot"></span> Слушаю…
+    </div>
+    <div class="actions">
+      <button id="add" class="btn main" type="button">Добавить</button>
+      <button id="share" class="btn ghost" type="button">Поделиться</button>
+    </div>
+  </section>
+
+  <section id="focusCard" class="focus-card">
+    <h2>Фокус дня</h2>
+    <div id="focusList"></div>
+  </section>
+
+  <main id="groups"></main>
+
+  <footer class="foot">
+    <span>ЦЕЛЬ · Планировщик · голосовой ввод · офлайн</span>
+  </footer>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+<script src="planner-core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
