@@ -12,7 +12,19 @@
 <body>
 <div class="wrap">
   <header class="hero">
-    <a class="back" href="../cel-hub/index.html" aria-label="Назад в ЦЕЛЬ">←</a>
+    <a class="brand" href="../cel-hub/index.html" aria-label="В хаб ЦЕЛЬ" title="В хаб ЦЕЛЬ">
+      <svg viewBox="0 0 100 100" width="34" height="34" aria-hidden="true">
+        <defs>
+          <linearGradient id="gBrand" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#FF2D78"/>
+            <stop offset="1" stop-color="#A24DFF"/>
+          </linearGradient>
+        </defs>
+        <circle cx="50" cy="50" r="42" fill="none" stroke="url(#gBrand)" stroke-width="9"/>
+        <circle cx="50" cy="50" r="16" fill="url(#gBrand)"/>
+        <rect x="66" y="16" width="28" height="10" rx="5" fill="#F2EFFF" transform="rotate(45 80 21)"/>
+      </svg>
+    </a>
     <div class="hero-t">
       <h1>Планировщик</h1>
       <p class="sub">Говори задачу — приложение всё разберёт</p>
@@ -29,7 +41,7 @@
     </div>
     <div id="hint" class="hint"></div>
     <div id="listening" class="listening" hidden>
-      <span class="dot"></span> Слушаю…
+      <span class="dot"></span> Слушаю… Нажми на микрофон ещё раз, чтобы остановить
     </div>
     <div class="actions">
       <button id="add" class="btn main" type="button">Добавить</button>
@@ -37,7 +49,7 @@
     </div>
   </section>
 
-  <section id="focusCard" class="focus-card">
+  <section id="focusCard" class="focus-card" hidden>
     <h2>Фокус дня</h2>
     <div id="focusList"></div>
   </section>
@@ -47,6 +59,20 @@
   <footer class="foot">
     <span>ЦЕЛЬ · Планировщик · голосовой ввод · офлайн</span>
   </footer>
+</div>
+
+<input type="file" id="fileIn" multiple hidden>
+
+<div id="lb" class="lb" hidden>
+  <div id="lbBg" class="lb-bg"></div>
+  <div class="lb-card">
+    <div class="lb-bar">
+      <button id="lbClose" class="lb-btn" type="button" aria-label="Закрыть">✕</button>
+      <button id="lbDel" class="lb-btn" type="button" aria-label="Удалить вложение">🗑</button>
+      <button id="lbDl" class="lb-btn" type="button" aria-label="Скачать">⬇</button>
+    </div>
+    <div id="lbBody" class="lb-body"></div>
+  </div>
 </div>
 
 <div id="toast" class="toast" hidden></div>
