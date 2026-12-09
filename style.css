@@ -29,6 +29,10 @@ html[data-theme="light"] {
 
 * { box-sizing: border-box; }
 
+html {
+  touch-action: manipulation;
+}
+
 body {
   margin: 0;
   background:

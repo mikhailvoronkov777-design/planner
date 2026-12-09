@@ -18,8 +18,9 @@
   let tasks = load();
   let rec = null;
   let listening = false;
-  let voiceBase = '';
-  let stopGuard = null;
+  let sessionActive = false;
+  let sessionStart = 0;
+  let committed = '';
   let toastTimer = null;
   let lbState = null;
   let attachTargetId = null;
@@ -217,6 +218,7 @@
   function bindInput() {
     const inp = $('inp');
     inp.addEventListener('input', () => {
+      if (sessionActive) committed = inp.value.trim();
       const v = inp.value.trim();
       if (!v) { $('hint').innerHTML = ''; return; }
       renderHint(C.parseTask(v.split(/\n+/)[0]));
@@ -226,6 +228,7 @@
         e.preventDefault();
         if (addFromText(inp.value)) {
           inp.value = '';
+          committed = '';
           $('hint').innerHTML = '';
         }
       }
@@ -233,6 +236,7 @@
     $('add').addEventListener('click', () => {
       if (addFromText(inp.value)) {
         inp.value = '';
+        committed = '';
         $('hint').innerHTML = '';
       }
       inp.focus();
@@ -259,8 +263,8 @@
     $('listening').hidden = !on;
   }
 
-  function stopListening(silent) {
-    clearTimeout(stopGuard);
+  function finalStop(silent) {
+    sessionActive = false;
     if (rec) {
       try { rec.onend = null; rec.onresult = null; rec.onerror = null; rec.stop(); rec.abort(); } catch (e) { /* ignore */ }
       rec = null;
@@ -275,77 +279,103 @@
     }
   }
 
+  function appendResult(text) {
+    const t = String(text || '').trim();
+    if (!t) return;
+    committed = committed ? committed + ' ' + t : t;
+    const inp = $('inp');
+    inp.value = committed;
+    const first = committed.split(/\n+/)[0] || '';
+    renderHint(C.parseTask(first));
+  }
+
   function startListening() {
     const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!SR) {
       toast('Распознавание речи не поддерживается этим браузером — попробуй Chrome или Edge', true);
       return;
     }
-    voiceBase = $('inp').value.trim();
-    try { if (rec) { rec.onend = null; rec.abort(); } } catch (e) { /* ignore */ }
-    rec = new SR();
-    rec.lang = 'ru-RU';
-    rec.continuous = true;
-    rec.interimResults = true;
-    rec.maxAlternatives = 1;
+    if (sessionActive) { finalStop(false); return; }
+    sessionActive = true;
+    sessionStart = Date.now();
+    committed = $('inp').value.trim();
+    setListeningUI(true);
+    speakChunk();
+  }
 
-    rec.onstart = () => setListeningUI(true);
+  function speakChunk() {
+    if (!sessionActive) return;
+    if (Date.now() - sessionStart > 600000) { finalStop(false); return; }
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let r;
+    try { r = new SR(); } catch (e) {
+      sessionActive = false;
+      setListeningUI(false);
+      toast('Микрофон не запустился: ' + (e && e.message ? e.message : 'ошибка'), true);
+      return;
+    }
+    rec = r;
+    r.lang = 'ru-RU';
+    r.continuous = false;
+    r.interimResults = true;
+    r.maxAlternatives = 1;
 
-    rec.onresult = (e) => {
-      let fin = '';
+    r.onstart = () => setListeningUI(true);
+
+    r.onresult = (e) => {
       let inter = '';
       for (let i = 0; i < e.results.length; i++) {
-        const r = e.results[i];
-        if (r.isFinal) fin += r[0].transcript + ' ';
-        else inter += r[0].transcript;
+        const res = e.results[i];
+        if (res.isFinal) {
+          appendResult(res[0].transcript);
+        } else {
+          inter += res[0].transcript;
+        }
       }
-      const full = (voiceBase ? voiceBase + ' ' : '') + (fin + inter).trim();
-      $('inp').value = full.trim();
-      const first = full.trim().split(/\n+/)[0] || '';
-      if (first) renderHint(C.parseTask(first));
+      if (inter.trim()) {
+        const inp = $('inp');
+        inp.value = committed ? committed + ' ' + inter.trim() : inter.trim();
+        const first = inp.value.trim().split(/\n+/)[0] || '';
+        if (first) renderHint(C.parseTask(first));
+      }
     };
 
-    rec.onerror = (e) => {
+    r.onerror = (e) => {
+      if (!sessionActive) return;
       const fatal = e.error === 'not-allowed' || e.error === 'service-not-allowed' || e.error === 'language-not-supported';
       if (fatal) {
-        stopListening(true);
+        finalStop(true);
         const msgs = {
           'not-allowed': 'Нет доступа к микрофону. Нажми на 🔒 в адресной строке → разрешить микрофон',
           'service-not-allowed': 'Распознавание выключено. В Windows: Параметры → Конфиденциальность → Речь → включить онлайн-распознавание',
           'language-not-supported': 'Русское распознавание недоступно в этом браузере. Попробуй Chrome'
         };
         toast(msgs[e.error] || 'Ошибка: ' + e.error, true);
+      } else if (e.error === 'not-found' || e.error === 'aborted') {
+        /* chunk will restart via onend */
       } else if (e.error === 'no-speech') {
-        toast('Речь не слышно — подойди ближе к микрофону');
+        toast('Слушаю…');
       } else if (e.error === 'network') {
         toast('Нет сети — распознавание требует интернет', true);
       }
     };
 
-    rec.onend = () => {
-      if (listening) {
-        setListeningUI(false);
-        const v = $('inp').value.trim();
-        if (v) {
-          renderHint(C.parseTask(v.split(/\n+/)[0]));
-          toast('Запись завершена — проверь текст и нажми «Добавить»');
-        }
-        rec = null;
-      }
+    r.onend = () => {
+      rec = null;
+      if (!sessionActive) return;
+      setTimeout(speakChunk, 120);
     };
 
     try {
-      rec.start();
-      stopGuard = setTimeout(() => {
-        if (listening && rec) {
-          try { rec.abort(); } catch (e2) { /* ignore */ }
-          setListeningUI(false);
-        }
-      }, 120000);
+      r.start();
     } catch (err) {
       rec = null;
-      setListeningUI(false);
-      toast('Микрофон не запустился: ' + (err && err.message ? err.message : 'ошибка'), true);
+      if (sessionActive) {
+        setTimeout(() => { if (sessionActive && !rec) speakChunk(); }, 400);
+      } else {
+        setListeningUI(false);
+        toast('Микрофон не запустился: ' + (err && err.message ? err.message : 'ошибка'), true);
+      }
     }
   }
 
@@ -360,7 +390,7 @@
       return;
     }
     mic.addEventListener('click', () => {
-      if (listening) stopListening(false);
+      if (sessionActive) finalStop();
       else startListening();
     });
   }
