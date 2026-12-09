@@ -50,6 +50,21 @@
   const RE_DATE_WORD_EN = /\b(?:on\s+|v\s+)?(day after tomorrow|sunday|sun|monday|mon|tuesday|tue|wednesday|wed|thursday|thu|friday|fri|saturday|sat|tomorrow|today)\b/gi;
   const RE_DATE_NUM = /\b(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?\b/g;
 
+  const RE_IN_N_RU = /(^|\s)через\s+(\d{1,3})\s*(дн[а-яё]*|недел[а-яё]*|мес[а-яё]*)(?=$|\s|[.,!?;:])/gi;
+  const RE_IN_WORD_RU = /(^|\s)через\s+(день|неделю|месяц|год)(?=$|\s|[.,!?;:])/gi;
+  const RE_IN_N_EN = /\bin\s+(\d{1,3})\s*(days?|weeks?|months?)\b/gi;
+  const RE_IN_WORD_EN = /\b(?:in|after)\s+a\s+(day|week|month)\b/gi;
+
+  const ORD_NUM = { 'перв': 1, 'втор': 2, 'трет': 3, 'четвёрт': 4, 'четверт': 4, 'пят': 5, 'шест': 6, 'седьм': 7, 'последн': -1 };
+  const WD_NUM_RU = { 'понедельник': 1, 'вторник': 2, 'среду': 3, 'среда': 3, 'четверг': 4, 'пятницу': 5, 'пятница': 5, 'субботу': 6, 'суббота': 6, 'воскресенье': 0, 'воскресение': 0 };
+  const RE_ORD_WEEKDAY_RU = new RegExp('(^|\\s)(перв[а-яё]*|втор[а-яё]*|трет[а-яё]*|четвёрт[а-яё]*|четверт[а-яё]*|пят[а-яё]*|шест[а-яё]*|седьм[а-яё]*|последн[а-яё]*)\\s+(понедельник|вторник|среду|среда|четверг|пятницу|пятница|субботу|суббота|воскресенье|воскресение)(\\s+(?:этого|текущего|следующего)?\\s*месяца|\\s+следующего|)(?=$|\\s|[.,!?;:])', 'gi');
+  const RE_MONTH_END_RU = /(^|\s)в\s+конце\s+(недели|месяца)(?=$|\s|[.,!?;:])/gi;
+
+  const ORD_NUM_EN = { first: 1, second: 2, third: 3, fourth: 4, fifth: 5, last: -1 };
+  const WD_NUM_EN = { sunday: 0, monday: 1, tuesday: 2, wednesday: 3, thursday: 4, friday: 5, saturday: 6 };
+  const RE_ORD_WEEKDAY_EN = /\b(first|second|third|fourth|fifth|last)\s+(sunday|monday|tuesday|wednesday|thursday|friday|saturday)(?:\s+of\s+(this|next)\s+month)?\b/gi;
+  const RE_MONTH_END_EN = /\b(?:at\s+the\s+)?end\s+of\s+(?:the\s+)?(week|month)\b/gi;
+
   const RE_TIME_PREP_RU = new RegExp('(^|\\s)в\\s+(\\d{1,2})(?::(\\d{2}))?(?:\\s+' + MERIDIEM_RU + ')?(?=$|\\s|[.,!?;:])', 'gi');
   const RE_TIME_PREP_EN = /\b(?:at|v|until|by)\s+(\d{1,2})(?::(\d{2}))?(?:\s*(am|pm))?\b/gi;
   const RE_TIME_BARE = /\b(\d{1,2}):(\d{2})\b/g;
@@ -83,6 +98,17 @@
     return d;
   }
 
+  function weekdayMon(now) {
+    const wd = now.getDay();
+    return wd === 0 ? 7 : wd;
+  }
+
+  function endOfWeek(base) {
+    const x = new Date(base.getFullYear(), base.getMonth(), base.getDate());
+    x.setDate(x.getDate() + (7 - weekdayMon(x)));
+    return x;
+  }
+
   function durMinutes(n, unit) {
     const u = String(unit || '').toLowerCase();
     return (u.charAt(0) === 'h' || u === 'g' || u.charAt(0) === 'ч') ? n * 60 : n;
@@ -95,6 +121,21 @@
     const kb = (b.date || '9999-12-31') + ' ' + (b.time || '23:59');
     if (ka !== kb) return ka < kb ? -1 : 1;
     return prioRank(a.priority) - prioRank(b.priority);
+  }
+
+  function nthWeekdayOfMonth(year, month, weekday, nth) {
+    const y2 = year + Math.floor(month / 12);
+    const m2 = ((month % 12) + 12) % 12;
+    if (nth > 0) {
+      const d = new Date(y2, m2, 1);
+      const shift = (weekday - d.getDay() + 7) % 7;
+      d.setDate(1 + shift + (nth - 1) * 7);
+      return d.getMonth() === m2 ? d : null;
+    }
+    const d = new Date(y2, m2 + 1, 0);
+    const back = (d.getDay() - weekday + 7) % 7;
+    d.setDate(d.getDate() - back);
+    return d;
   }
 
   function parseTask(raw, now) {
@@ -161,6 +202,81 @@
       const v = parseInt(n, 10);
       if (!(v > 0 && v <= 600)) return m;
       res.duration = v;
+      return ' ';
+    });
+
+    text = text.replace(RE_ORD_WEEKDAY_RU, (m, pre, ord, wd, nxt) => {
+      const key = String(ord).toLowerCase();
+      let nth = null;
+      for (const k of Object.keys(ORD_NUM)) { if (key.indexOf(k) === 0) { nth = ORD_NUM[k]; break; } }
+      const wd2 = WD_NUM_RU[String(wd).toLowerCase()];
+      if (nth == null || wd2 == null) return m;
+      const nextMonth = String(nxt || '').toLowerCase().indexOf('следующ') !== -1;
+      const d = nthWeekdayOfMonth(base.getFullYear(), nextMonth ? base.getMonth() + 1 : base.getMonth(), wd2, nth);
+      if (!d) return m;
+      res.date = fmtDate(d);
+      return ' ';
+    });
+
+    text = text.replace(RE_MONTH_END_RU, (m, pre, unit) => {
+      const d = String(unit).toLowerCase() === 'недели' ? endOfWeek(base) : new Date(base.getFullYear(), base.getMonth() + 1, 0);
+      res.date = fmtDate(d);
+      return ' ';
+    });
+
+    text = text.replace(RE_IN_N_RU, (m, pre, n, unit) => {
+      const u = String(unit).toLowerCase();
+      const num = parseInt(n, 10);
+      let d = null;
+      if (u.indexOf('дн') === 0) d = addDays(base, num);
+      else if (u.indexOf('недел') === 0) d = addDays(base, num * 7);
+      else if (u.indexOf('мес') === 0) d = new Date(base.getFullYear(), base.getMonth() + num, base.getDate());
+      if (!d) return m;
+      res.date = fmtDate(d);
+      return ' ';
+    });
+    text = text.replace(RE_IN_WORD_RU, (m, pre, w) => {
+      const key = String(w).toLowerCase();
+      let d = null;
+      if (key === 'день') d = addDays(base, 1);
+      else if (key === 'неделю') d = addDays(base, 7);
+      else if (key === 'месяц') d = new Date(base.getFullYear(), base.getMonth() + 1, base.getDate());
+      else if (key === 'год') d = new Date(base.getFullYear() + 1, base.getMonth(), base.getDate());
+      if (!d) return m;
+      res.date = fmtDate(d);
+      return ' ';
+    });
+    text = text.replace(RE_IN_N_EN, (m, n, unit) => {
+      const u = String(unit).toLowerCase();
+      const num = parseInt(n, 10);
+      let d = null;
+      if (u.indexOf('day') === 0) d = addDays(base, num);
+      else if (u.indexOf('week') === 0) d = addDays(base, num * 7);
+      else if (u.indexOf('month') === 0) d = new Date(base.getFullYear(), base.getMonth() + num, base.getDate());
+      if (!d) return m;
+      res.date = fmtDate(d);
+      return ' ';
+    });
+    text = text.replace(RE_IN_WORD_EN, (m, w) => {
+      const key = String(w).toLowerCase();
+      const d = key === 'day' ? addDays(base, 1) : key === 'week' ? addDays(base, 7) : new Date(base.getFullYear(), base.getMonth() + 1, base.getDate());
+      res.date = fmtDate(d);
+      return ' ';
+    });
+
+    text = text.replace(RE_ORD_WEEKDAY_EN, (m, ord, wd, ofm) => {
+      const nth = ORD_NUM_EN[String(ord).toLowerCase()];
+      const wd2 = WD_NUM_EN[String(wd).toLowerCase()];
+      const nextMonth = String(ofm || '').toLowerCase() === 'next';
+      if (nth == null || wd2 == null) return m;
+      const d = nthWeekdayOfMonth(base.getFullYear(), nextMonth ? base.getMonth() + 1 : base.getMonth(), wd2, nth);
+      if (!d) return m;
+      res.date = fmtDate(d);
+      return ' ';
+    });
+    text = text.replace(RE_MONTH_END_EN, (m, unit) => {
+      const d = String(unit).toLowerCase() === 'week' ? endOfWeek(base) : new Date(base.getFullYear(), base.getMonth() + 1, 0);
+      res.date = fmtDate(d);
       return ' ';
     });
 

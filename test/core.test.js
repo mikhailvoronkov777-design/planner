@@ -338,6 +338,74 @@ t('todayStr/fmtDate', () => {
   assert.strictEqual(C.fmtDate(C.addDays(base, 1)), '2026-12-09');
 });
 
+t('через 5 дней', () => {
+  const r = C.parseTask('Оплатить счёт через 5 дней', base);
+  assert.strictEqual(r.date, '2026-12-13');
+  assert.strictEqual(r.text, 'Оплатить счёт');
+});
+
+t('через 2 недели', () => {
+  assert.strictEqual(C.parseTask('тренировка через 2 недели', base).date, '2026-12-22');
+});
+
+t('через месяц', () => {
+  assert.strictEqual(C.parseTask('обновить паспорт через месяц', base).date, '2027-01-08');
+});
+
+t('через неделю (слово)', () => {
+  const r = C.parseTask('сдать отчёт через неделю', base);
+  assert.strictEqual(r.date, '2026-12-15');
+  assert.strictEqual(r.text, 'Сдать отчёт');
+});
+
+t('через день', () => {
+  assert.strictEqual(C.parseTask('навести порядок через день', base).date, '2026-12-09');
+});
+
+t('in 3 days en', () => {
+  const r = C.parseTask('call John in 3 days', base);
+  assert.strictEqual(r.date, '2026-12-11');
+  assert.strictEqual(r.text, 'Call John');
+});
+
+t('первый понедельник следующего месяца', () => {
+  const r = C.parseTask('Встреча в первый понедельник следующего месяца', base);
+  assert.strictEqual(r.date, '2027-01-04');
+  assert.strictEqual(r.text, 'Встреча');
+});
+
+t('последняя пятница месяца', () => {
+  const r = C.parseTask('Сдать отчёт в последнюю пятницу месяца', base);
+  assert.strictEqual(r.date, '2026-12-25');
+  assert.strictEqual(r.text, 'Сдать отчёт');
+});
+
+t('второй вторник этого месяца', () => {
+  assert.strictEqual(C.parseTask('встреча во второй вторник этого месяца', base).date, '2026-12-08');
+});
+
+t('первый понедельник месяца без прилагательного', () => {
+  const r = C.parseTask('Оплатить в первый понедельник месяца', base);
+  assert.strictEqual(r.date, '2026-12-07');
+  assert.strictEqual(r.text, 'Оплатить');
+});
+
+t('в конце недели', () => {
+  assert.strictEqual(C.parseTask('Отчет в конце недели', base).date, '2026-12-13');
+});
+
+t('в конце месяца', () => {
+  assert.strictEqual(C.parseTask('Оплатить в конце месяца', base).date, '2026-12-31');
+});
+
+t('first monday of next month en', () => {
+  assert.strictEqual(C.parseTask('first monday of next month review', base).date, '2027-01-04');
+});
+
+t('last friday of this month en', () => {
+  assert.strictEqual(C.parseTask('last friday of this month audit', base).date, '2026-12-25');
+});
+
 console.log('');
 console.log('Total: ' + (passed + failed) + ' | Passed: ' + passed + ' | Failed: ' + failed);
 if (failed) process.exit(1);
